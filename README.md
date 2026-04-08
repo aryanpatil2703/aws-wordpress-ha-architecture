@@ -78,11 +78,67 @@ The infrastructure is built inside a custom **Virtual Private Cloud (VPC)**. The
 ---
 
 ## 📸 Screenshots
-*(Add screenshots of your AWS Console and live application in the `screenshots` folder)*
-- [x] Application Load Balancer functioning
-- [x] Auto Scaling Group details
-- [x] RDS and EFS active state
-- [x] Live WordPress Front-End
+
+### 🌐 VPC Resource Map
+The VPC resource map shows the complete network layout: **6 subnets** (2 Public, 2 Application, 2 Data) across **2 Availability Zones** (ap-south-1a and ap-south-1b), **4 Route Tables** (including dedicated NAT routes), and **3 Network Connections** (Internet Gateway + 2 NAT Gateways).
+
+![VPC Resource Map](screenshots/VPC_Resource_Map.png)
+
+---
+
+### ⚖️ Application Load Balancer (ALB)
+The **Wordpress-ALB** is an internet-facing Application Load Balancer deployed across two Availability Zones (ap-south-1a and ap-south-1b). It is in **Active** status, distributing incoming HTTP traffic to healthy EC2 instances in the private application subnets.
+
+![Application Load Balancer](screenshots/Load_balancer.png)
+
+---
+
+### 🗺️ ALB Resource Map — Target Health
+The ALB resource map confirms end-to-end traffic flow: the HTTP:80 listener forwards traffic via the **Wordpress-TargetGroup** to **2 registered EC2 targets**, both reporting **Healthy** status on Port 80. This validates that the Load Balancer is correctly routing requests to the WordPress web servers.
+
+![ALB Resource Map](screenshots/Load_Balancer_Resource_Map.png)
+
+---
+
+### 📈 Auto Scaling Group (ASG)
+The **Wordpress-ASG** manages EC2 instance lifecycle with a desired capacity of **2**, scaling limits of **2–4 instances**. Under the Instance Management tab, both EC2 instances (t3.micro) are shown as **InService** and **Healthy** across separate Availability Zones (aps1-az3 and aps1-az1), ensuring Multi-AZ resilience.
+
+![Auto Scaling Group](screenshots/Auto_Scaling_Group.png)
+
+---
+
+### 📋 Launch Template
+The **WP-WebServers-LT** launch template defines the blueprint for every EC2 instance the ASG provisions. It specifies the AMI, instance type (t3.micro), Security Group assignments, and embeds the user-data bootstrap script that automatically installs Apache, PHP, mounts EFS, and deploys WordPress on first boot.
+
+![Launch Template](screenshots/WP_Webservers_Launch_Template.png)
+
+---
+
+### 🗄️ Amazon RDS — Database
+The **wordpress-db** Aurora MySQL cluster is in **Available** state in ap-south-1, running with a **Writer instance** and a **Reader instance** (both db.t3.small). This Multi-AZ configuration ensures database-level high availability — if the primary writer fails, the reader is automatically promoted.
+
+![RDS Database](screenshots/RDS_Database.png)
+
+---
+
+### 📂 Amazon EFS — Shared File System
+The **Wordpress-EFS** elastic file system is in **Available** state with automatic backups enabled and encryption at rest. It uses **General Purpose** performance mode with **Elastic** throughput. All EC2 instances mount this shared volume at `/var/www/html`, ensuring WordPress media uploads, plugins, and themes remain synchronized across every instance.
+
+![EFS File System](screenshots/EFS_File_System.png)
+
+---
+
+### 🖥️ Live WordPress Admin Dashboard
+WordPress is fully operational and accessible via the ALB DNS name. The admin dashboard shows published posts, confirming that the application layer (Apache + PHP + WordPress) is working correctly and connected to the RDS database backend.
+
+![WordPress Admin Dashboard](screenshots/Live_WP_Frontend.png)
+
+---
+
+### 🐘 PHP Info Page — Server Verification
+The `phpinfo.php` page accessed through the ALB confirms that **PHP 8.5.3** is running on **Amazon Linux 2023** with the **FPM/FastCGI** server API. Key extensions like `mysqli`, `pdo_mysql`, and `opcache` are loaded, validating the complete LAMP stack configuration on the EC2 instances.
+
+![PHP Info Page](screenshots/Live_PHPInfo_Page.png)
 
 ---
 
