@@ -1,12 +1,3 @@
-# AWS LAMP HA Deployment
-
-> **GitHub Repository Description Suggestion:**  
-> *A production-ready, highly available Web Application deployment on AWS using the LAMP stack and WordPress, featuring Multi-AZ architecture, Load Balancing, and Auto Scaling.*
-
-> **Repository Name Suggestion:**  
-> `aws-lamp-ha-deployment` OR `aws-wordpress-ha-architecture`
-
----
 
 ## Highly Available Web Application Deployment on AWS using LAMP Architecture
 
