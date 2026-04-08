@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Highly Available WordPress Web Application on AWS</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #f0f4f8; font-family: 'Segoe UI', 'Inter', Arial, sans-serif; display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; padding: 20px; }
+    
+    .diagram-wrapper {
+      width: 1200px;
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+      padding: 32px;
+    }
+    
+    .diagram-title {
+      text-align: center;
+      font-size: 22px;
+      font-weight: 700;
+      color: #232f3e;
+      margin-bottom: 6px;
+      letter-spacing: -0.3px;
+    }
+    .diagram-subtitle {
+      text-align: center;
+      font-size: 13px;
+      color: #6b7b8d;
+      margin-bottom: 28px;
+    }
+
+    /* ── SVG Diagram ── */
+    svg { display: block; margin: 0 auto; }
+
+    /* ── Tier backgrounds ── */
+    .vpc-box        { fill: #f7faff; stroke: #3b82f6; stroke-width: 2; rx: 12; }
+    .public-tier    { fill: #e0f2fe; stroke: #7dd3fc; stroke-width: 1.5; stroke-dasharray: 6 3; rx: 8; }
+    .app-tier       { fill: #f0fdf4; stroke: #86efac; stroke-width: 1.5; stroke-dasharray: 6 3; rx: 8; }
+    .db-tier        { fill: #fef3c7; stroke: #fcd34d; stroke-width: 1.5; stroke-dasharray: 6 3; rx: 8; }
+    .subnet-box     { rx: 6; stroke-width: 1.2; }
+    .pub-subnet     { fill: #dbeafe; stroke: #93c5fd; }
+    .app-subnet     { fill: #dcfce7; stroke: #86efac; }
+    .db-subnet      { fill: #fef9c3; stroke: #fde68a; }
+
+    /* ── Service boxes ── */
+    .svc-box       { rx: 8; stroke-width: 1.5; }
+    .svc-igw       { fill: #6366f1; stroke: #4f46e5; }
+    .svc-alb       { fill: #8b5cf6; stroke: #7c3aed; }
+    .svc-nat       { fill: #06b6d4; stroke: #0891b2; }
+    .svc-ec2       { fill: #f97316; stroke: #ea580c; }
+    .svc-rds       { fill: #3b82f6; stroke: #2563eb; }
+    .svc-efs       { fill: #10b981; stroke: #059669; }
+    .svc-sg        { fill: none; stroke: #ef4444; stroke-width: 1.4; stroke-dasharray: 4 2; rx: 6; }
+
+    .svc-label     { fill: #ffffff; font-size: 11px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+    .svc-label-dark{ fill: #232f3e; font-size: 10px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+    .tier-label    { fill: #475569; font-size: 12px; font-weight: 700; text-anchor: start; }
+    .subnet-label  { fill: #64748b; font-size: 9.5px; font-weight: 600; text-anchor: middle; }
+    .az-label      { fill: #94a3b8; font-size: 9px; font-weight: 700; text-anchor: middle; letter-spacing: 0.5px; }
+    .sg-label      { fill: #ef4444; font-size: 8px; font-weight: 600; text-anchor: middle; }
+    .note-label    { fill: #94a3b8; font-size: 8.5px; font-weight: 500; text-anchor: middle; font-style: italic; }
+
+    /* ── Arrows ── */
+    .arrow         { stroke: #64748b; stroke-width: 1.6; fill: none; }
+    .arrow-blue    { stroke: #3b82f6; stroke-width: 1.6; fill: none; }
+    .arrow-orange  { stroke: #f97316; stroke-width: 1.4; fill: none; }
+    .arrow-green   { stroke: #10b981; stroke-width: 1.4; fill: none; stroke-dasharray: 5 3; }
+    .arrow-cyan    { stroke: #06b6d4; stroke-width: 1.2; fill: none; stroke-dasharray: 4 2; }
+
+    /* ── Icons (simplified) ── */
+    .user-cloud    { fill: #94a3b8; stroke: #475569; stroke-width: 1.2; }
+    .asg-box       { fill: none; stroke: #f97316; stroke-width: 1.5; stroke-dasharray: 5 3; rx: 8; }
+
+    .legend { margin-top: 20px; display: flex; justify-content: center; gap: 24px; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #64748b; font-weight: 500; }
+    .legend-swatch { width: 14px; height: 14px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+<div class="diagram-wrapper">
+  <div class="diagram-title">Highly Available WordPress Web Application on AWS</div>
+  <div class="diagram-subtitle">Multi-AZ LAMP Architecture · VPC · ALB · ASG · RDS · EFS</div>
+
+  <svg viewBox="0 0 1140 780" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="ah" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+        <path d="M0,0 L8,3 L0,6 Z" fill="#64748b"/>
+      </marker>
+      <marker id="ah-blue" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+        <path d="M0,0 L8,3 L0,6 Z" fill="#3b82f6"/>
+      </marker>
+      <marker id="ah-orange" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+        <path d="M0,0 L8,3 L0,6 Z" fill="#f97316"/>
+      </marker>
+      <marker id="ah-green" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+        <path d="M0,0 L8,3 L0,6 Z" fill="#10b981"/>
+      </marker>
+      <marker id="ah-green-rev" markerWidth="8" markerHeight="6" refX="0" refY="3" orient="auto">
+        <path d="M8,0 L0,3 L8,6 Z" fill="#10b981"/>
+      </marker>
+      <marker id="ah-cyan" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+        <path d="M0,0 L8,3 L0,6 Z" fill="#06b6d4"/>
+      </marker>
+    </defs>
+
+    <!-- ════════════════ USERS / INTERNET ════════════════ -->
+    <!-- Cloud shape for "Users / Internet" -->
+    <ellipse cx="570" cy="32" rx="70" ry="22" class="user-cloud" fill="#e2e8f0" stroke="#94a3b8"/>
+    <text x="570" y="32" class="svc-label-dark" font-size="11" font-weight="700">🌐  Users / Internet</text>
+
+    <!-- Arrow: Users → IGW -->
+    <line x1="570" y1="54" x2="570" y2="92" class="arrow" marker-end="url(#ah)"/>
+    <text x="586" y="76" class="note-label">HTTP/S</text>
+
+    <!-- ════════════════ VPC BOUNDARY ════════════════ -->
+    <rect x="60" y="96" width="1020" height="660" class="vpc-box"/>
+    <text x="82" y="118" fill="#3b82f6" font-size="13" font-weight="700">Amazon VPC  (10.0.0.0/16)</text>
+
+    <!-- AZ Labels -->
+    <text x="340" y="140" class="az-label">AVAILABILITY ZONE 1 (AZ-1)</text>
+    <text x="800" y="140" class="az-label">AVAILABILITY ZONE 2 (AZ-2)</text>
+
+    <!-- ════════════════ INTERNET GATEWAY ════════════════ -->
+    <rect x="510" y="96" width="120" height="34" class="svc-box svc-igw"/>
+    <text x="570" y="114" class="svc-label">Internet Gateway</text>
+
+    <!-- Arrow: IGW → ALB -->
+    <line x1="570" y1="130" x2="570" y2="185" class="arrow-blue" marker-end="url(#ah-blue)"/>
+
+    <!-- ════════════════ PUBLIC TIER ════════════════ -->
+    <rect x="80" y="150" width="980" height="140" class="public-tier"/>
+    <text x="96" y="170" class="tier-label">☁️ Public Tier</text>
+
+    <!-- Public Subnet AZ1 -->
+    <rect x="100" y="180" width="440" height="96" class="subnet-box pub-subnet"/>
+    <text x="320" y="196" class="subnet-label">Public Subnet - AZ1  (10.0.1.0/24)</text>
+    
+    <!-- NAT Gateway AZ1 -->
+    <rect x="120" y="210" width="120" height="32" class="svc-box svc-nat"/>
+    <text x="180" y="227" class="svc-label" font-size="10">NAT Gateway</text>
+
+    <!-- Public Subnet AZ2 -->
+    <rect x="600" y="180" width="440" height="96" class="subnet-box pub-subnet"/>
+    <text x="820" y="196" class="subnet-label">Public Subnet - AZ2  (10.0.2.0/24)</text>
+    
+    <!-- NAT Gateway AZ2 -->
+    <rect x="900" y="210" width="120" height="32" class="svc-box svc-nat"/>
+    <text x="960" y="227" class="svc-label" font-size="10">NAT Gateway</text>
+
+    <!-- ALB spanning both subnets -->
+    <rect x="380" y="218" width="380" height="40" class="svc-box svc-alb"/>
+    <text x="570" y="240" class="svc-label">Application Load Balancer  (ALB)</text>
+    <!-- SG around ALB -->
+    <rect x="374" y="212" width="392" height="52" class="svc-sg"/>
+    <text x="570" y="274" class="sg-label">🔒 ALB Security Group (HTTP/HTTPS)</text>
+
+    <!-- ════════════════ APPLICATION TIER ════════════════ -->
+    <rect x="80" y="300" width="980" height="190" class="app-tier"/>
+    <text x="96" y="320" class="tier-label">⚙️ Application Tier</text>
+
+    <!-- Arrows: ALB → EC2s -->
+    <line x1="470" y1="258" x2="320" y2="370" class="arrow-blue" marker-end="url(#ah-blue)"/>
+    <line x1="670" y1="258" x2="760" y2="370" class="arrow-blue" marker-end="url(#ah-blue)"/>
+
+    <!-- App Subnet AZ1 -->
+    <rect x="100" y="336" width="420" height="140" class="subnet-box app-subnet"/>
+    <text x="310" y="354" class="subnet-label">Private App Subnet - AZ1  (10.0.3.0/24)</text>
+
+    <!-- App Subnet AZ2 -->
+    <rect x="580" y="336" width="420" height="140" class="subnet-box app-subnet"/>
+    <text x="790" y="354" class="subnet-label">Private App Subnet - AZ2  (10.0.4.0/24)</text>
+
+    <!-- Auto Scaling Group outline -->
+    <rect x="140" y="365" width="820" height="96" class="asg-box"/>
+    <text x="550" y="382" fill="#ea580c" font-size="10" font-weight="700" text-anchor="middle">Auto Scaling Group (min: 2 · desired: 2 · max: 4)</text>
+
+    <!-- EC2 Instance AZ1 -->
+    <rect x="220" y="395" width="160" height="50" class="svc-box svc-ec2"/>
+    <text x="300" y="415" class="svc-label" font-size="10">EC2 Instance</text>
+    <text x="300" y="433" class="svc-label" font-size="8" font-weight="400">WordPress / Apache / PHP</text>
+
+    <!-- EC2 Instance AZ2 -->
+    <rect x="700" y="395" width="160" height="50" class="svc-box svc-ec2"/>
+    <text x="780" y="415" class="svc-label" font-size="10">EC2 Instance</text>
+    <text x="780" y="433" class="svc-label" font-size="8" font-weight="400">WordPress / Apache / PHP</text>
+
+    <!-- SG around EC2 instances -->
+    <rect x="210" y="388" width="180" height="64" class="svc-sg"/>
+    <rect x="690" y="388" width="180" height="64" class="svc-sg"/>
+    <text x="300" y="462" class="sg-label">🔒 EC2 SG</text>
+    <text x="780" y="462" class="sg-label">🔒 EC2 SG</text>
+
+    <!-- NAT arrows (EC2 → NAT for outbound) -->
+    <line x1="240" y1="395" x2="180" y2="244" class="arrow-cyan" marker-end="url(#ah-cyan)"/>
+    <line x1="840" y1="395" x2="940" y2="244" class="arrow-cyan" marker-end="url(#ah-cyan)"/>
+    <text x="185" y="330" class="note-label" fill="#0891b2" transform="rotate(-72 185 330)" font-size="8">outbound</text>
+    <text x="910" y="330" class="note-label" fill="#0891b2" transform="rotate(72 910 330)" font-size="8">outbound</text>
+
+    <!-- ════════════════ EFS (Shared Storage) ════════════════ -->
+    <rect x="460" y="392" width="160" height="56" class="svc-box svc-efs"/>
+    <text x="540" y="414" class="svc-label" font-size="10">Amazon EFS</text>
+    <text x="540" y="432" class="svc-label" font-size="8" font-weight="400">Shared wp-content</text>
+    <!-- SG around EFS -->
+    <rect x="454" y="386" width="172" height="68" class="svc-sg"/>
+    <text x="540" y="464" class="sg-label">🔒 EFS SG (NFS 2049)</text>
+
+    <!-- EFS ↔ EC2 arrows -->
+    <line x1="380" y1="420" x2="454" y2="420" class="arrow-green" marker-start="url(#ah-green-rev)" marker-end="url(#ah-green)"/>
+    <line x1="626" y1="420" x2="700" y2="420" class="arrow-green" marker-start="url(#ah-green-rev)" marker-end="url(#ah-green)"/>
+
+    <!-- ════════════════ DATABASE TIER ════════════════ -->
+    <rect x="80" y="500" width="980" height="240" class="db-tier"/>
+    <text x="96" y="522" class="tier-label">🗄️ Database Tier</text>
+
+    <!-- DB Subnet AZ1 -->
+    <rect x="100" y="538" width="440" height="120" class="subnet-box db-subnet"/>
+    <text x="320" y="556" class="subnet-label">Private DB Subnet - AZ1  (10.0.5.0/24)</text>
+
+    <!-- DB Subnet AZ2 -->
+    <rect x="600" y="538" width="440" height="120" class="subnet-box db-subnet"/>
+    <text x="820" y="556" class="subnet-label">Private DB Subnet - AZ2  (10.0.6.0/24)</text>
+
+    <!-- RDS Primary AZ1 -->
+    <rect x="230" y="575" width="180" height="56" class="svc-box svc-rds"/>
+    <text x="320" y="598" class="svc-label" font-size="10">Amazon RDS</text>
+    <text x="320" y="618" class="svc-label" font-size="9" font-weight="400">MySQL · Primary</text>
+
+    <!-- RDS Standby AZ2 -->
+    <rect x="730" y="575" width="180" height="56" class="svc-box svc-rds"/>
+    <text x="820" y="598" class="svc-label" font-size="10">Amazon RDS</text>
+    <text x="820" y="618" class="svc-label" font-size="9" font-weight="400">MySQL · Standby</text>
+
+    <!-- SG around RDS -->
+    <rect x="222" y="568" width="196" height="70" class="svc-sg"/>
+    <rect x="722" y="568" width="196" height="70" class="svc-sg"/>
+    <text x="320" y="650" class="sg-label">🔒 RDS SG (MySQL 3306)</text>
+    <text x="820" y="650" class="sg-label">🔒 RDS SG (MySQL 3306)</text>
+
+    <!-- Multi-AZ sync arrow between RDS -->
+    <line x1="410" y1="603" x2="730" y2="603" class="arrow-blue" stroke-dasharray="6 3"/>
+    <text x="570" y="596" fill="#2563eb" font-size="9" font-weight="600" text-anchor="middle">Multi-AZ Sync Replication</text>
+
+    <!-- EC2 → RDS arrows -->
+    <line x1="300" y1="445" x2="320" y2="568" class="arrow-orange" marker-end="url(#ah-orange)"/>
+    <line x1="780" y1="445" x2="820" y2="568" class="arrow-orange" marker-end="url(#ah-orange)"/>
+    <text x="285" y="510" class="note-label" fill="#ea580c" font-size="8">SQL queries</text>
+    <text x="803" y="510" class="note-label" fill="#ea580c" font-size="8">SQL queries</text>
+
+    <!-- ════════════════ LEGEND ════════════════ -->
+    <rect x="80" y="748" width="980" height="1" fill="#e2e8f0"/>
+
+    <!-- Traffic flow key -->
+    <text x="100" y="766" fill="#475569" font-size="10" font-weight="700">Traffic Flow:</text>
+    <line x1="180" y1="763" x2="210" y2="763" class="arrow-blue" marker-end="url(#ah-blue)" stroke-width="2"/>
+    <text x="218" y="766" fill="#64748b" font-size="9">HTTP/S</text>
+    <line x1="270" y1="763" x2="300" y2="763" class="arrow-orange" marker-end="url(#ah-orange)" stroke-width="2"/>
+    <text x="308" y="766" fill="#64748b" font-size="9">Database</text>
+    <line x1="370" y1="763" x2="400" y2="763" class="arrow-green" marker-end="url(#ah-green)" stroke-width="2"/>
+    <text x="408" y="766" fill="#64748b" font-size="9">EFS Mount</text>
+    <line x1="470" y1="763" x2="500" y2="763" class="arrow-cyan" marker-end="url(#ah-cyan)" stroke-width="2"/>
+    <text x="508" y="766" fill="#64748b" font-size="9">NAT Outbound</text>
+    <rect x="590" y="757" width="24" height="12" fill="none" stroke="#ef4444" stroke-width="1.2" stroke-dasharray="3 2" rx="2"/>
+    <text x="620" y="766" fill="#64748b" font-size="9">Security Group</text>
+  </svg>
+
+  <!-- Color legend -->
+  <div class="legend">
+    <div class="legend-item"><div class="legend-swatch" style="background:#dbeafe;border:1px solid #93c5fd;"></div>Public Subnet</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#dcfce7;border:1px solid #86efac;"></div>App Subnet (Private)</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#fef9c3;border:1px solid #fde68a;"></div>DB Subnet (Private)</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#6366f1;"></div>Internet Gateway</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#8b5cf6;"></div>ALB</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#06b6d4;"></div>NAT Gateway</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#f97316;"></div>EC2 (WordPress)</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#3b82f6;"></div>RDS MySQL</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#10b981;"></div>EFS</div>
+  </div>
+</div>
+</body>
+</html>
